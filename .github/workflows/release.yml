@@ -120,12 +120,12 @@ jobs:
           tag="$GITHUB_REF_NAME"
           assets=(dist/easymode.exe dist/easymode.exe.sha256)
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "${assets[@]}" --clobber
+            echo "Release $tag already exists. Preserving its assets."
+            exit 0
+          fi
+          notes=".github/release-notes/$tag.md"
+          if [ -f "$notes" ]; then
+            gh release create "$tag" "${assets[@]}" --verify-tag --title "easymode $tag" --notes-file "$notes"
           else
-            notes=".github/release-notes/$tag.md"
-            if [ -f "$notes" ]; then
-              gh release create "$tag" "${assets[@]}" --verify-tag --title "easymode $tag" --notes-file "$notes"
-            else
-              gh release create "$tag" "${assets[@]}" --verify-tag --title "easymode $tag" --generate-notes
-            fi
+            gh release create "$tag" "${assets[@]}" --verify-tag --title "easymode $tag" --generate-notes
           fi
