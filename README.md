@@ -1,12 +1,12 @@
 # easymode
 
-easymode is a free, open-source Windows app for automating Clash of Clans raids and village upgrades. It uses screenshots, image matching, and OCR to navigate the game.
+easymode is an independent revamp of BasePilot by Efe Bolukbasi. It automates Clash of Clans raids and Home Village upgrades on Windows with MuMuPlayer support, a redesigned desktop interface, and updated battle and upgrade controls. It uses screenshots, image matching, and OCR to navigate the game. [Upstream BasePilot](https://github.com/efebolukbasi/BasePilot)
 
 ## Set up MuMuPlayer
 
 1. Install Clash of Clans in MuMuPlayer, set the game language to English, and configure the emulator display to landscape **1600 × 900 at 240 DPI**.
 2. Open your Home Village and dismiss any pop-ups.
-3. Start `easymode.exe` from the Windows release, or [run from source](#run-from-source).
+3. Start `easymode.exe` from the [latest Windows release](https://github.com/davidebonfiglioo/easymode/releases/latest), or [run from source](#run-from-source).
 4. Open **Settings → Game window**, select the MuMuPlayer instance, and click **Test** and then **Use Window**. If the instance is missing, wait for Android to finish loading and click **Refresh**.
 5. Open **Session**, choose your army and duration, and click **Start session**.
 
@@ -77,12 +77,12 @@ if ($result.ExitCode -ne 0) { throw "easymode self-test failed" }
 3. Push a version tag from the commit you tested. The workflow builds the executable, runs tests, and attaches the executable and its SHA-256 checksum to the GitHub release.
 
 ```powershell
-git tag -a v2.1.2 -m "easymode 2.1.2"
-git push origin v2.1.2
+git tag -a v2.1.3 -m "easymode 2.1.3"
+git push origin v2.1.3
 ```
 
 ## License and attribution
 
-easymode is distributed under the MIT license. It includes code from BasePilot by Efe Bolukbasi and compatibility work from ReBasePilot. The original copyright and permission notice are included in LICENSE. The packaged Tesseract executable is licensed under Apache 2.0. [BasePilot](https://github.com/efebolukbasi/BasePilot/releases/tag/free-v1.2.0) · [ReBasePilot](https://github.com/chicknsoup/ReBasePilot/commit/bc14ab5) · [MIT license](LICENSE)
+The source is distributed under the MIT license. The LICENSE file retains Efe Bolukbasi’s original copyright and permission notice. The project includes compatibility work from ReBasePilot. The packaged Tesseract executable is licensed under Apache 2.0. [BasePilot v1.2.0](https://github.com/efebolukbasi/BasePilot/releases/tag/free-v1.2.0) · [ReBasePilot](https://github.com/chicknsoup/ReBasePilot/commit/bc14ab5) · [MIT license](LICENSE)
 
 Clash of Clans is a trademark of Supercell Oy. The recognition templates include cropped portions of the game UI. Supercell prohibits gameplay automation and can suspend accounts for using it. [Supercell Terms of Service](https://supercell.com/en/terms-of-service/)

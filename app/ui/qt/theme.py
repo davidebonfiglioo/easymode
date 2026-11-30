@@ -3,45 +3,48 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import sys
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontDatabase, QPalette
 
 TOKENS = {
-    'bg': '#EBF1F7',
-    'sidebar': '#F3F7FB',
-    'surface': '#FFFFFF',
-    'surface_hi': '#E9EFF6',
-    'surface_raised': '#F8FBFF',
-    'border': '#CFDAE7',
-    'border_subtle': '#DEE7F0',
-    'border_hi': '#A6B8CE',
-    'text': '#192F47',
-    'text_muted': '#405B77',
-    'text_faint': '#5C7189',
-    'primary': '#2457CF',
-    'primary_hov': '#1945B0',
-    'primary_dim': '#E3EAF3',
-    'primary_subtle': '#E1EBFF',
-    'on_primary': '#FFFFFF',
-    'danger': '#AD304A',
-    'danger_hov': '#8F253B',
-    'danger_subtle': '#FCEBF0',
-    'success': '#136348',
-    'success_subtle': '#DFEFE8',
-    'warning': '#855014',
-    'warning_subtle': '#FFF2DB',
-    'gold': '#825200',
-    'elixir': '#9C336A',
-    'dark_elixir': '#644495',
-    'info': '#126768',
-    'neutral': '#A9BED4',
-    'neutral_hov': '#CDDBEB',
-    'neutral_dark': '#E7EDF5',
-    'neutral_dark_hov': '#D8E4F2',
-    'rail': '#182D45',
-    'rail_border': '#39516A',
-    'rail_text': '#DCE9F7',
-    'rail_selected': '#284865',
-    'rail_accent': '#83A9FF',
+    'bg': '#101622',
+    'sidebar': '#141D2C',
+    'surface': '#1C2637',
+    'surface_hi': '#28364C',
+    'surface_raised': '#192436',
+    'border': '#344359',
+    'border_subtle': '#2C3B50',
+    'border_hi': '#59708D',
+    'text': '#EFF5FF',
+    'text_muted': '#BECDE2',
+    'text_faint': '#9BAFCB',
+    'primary': '#93B6FF',
+    'primary_fill': '#2D57CC',
+    'primary_hov': '#345ED2',
+    'primary_dim': '#25334A',
+    'primary_subtle': '#263A63',
+    'on_primary': '#FAFCFF',
+    'danger': '#FF9BAF',
+    'danger_fill': '#9F3550',
+    'danger_hov': '#AC3E5B',
+    'danger_subtle': '#472739',
+    'success': '#7DE7BD',
+    'success_subtle': '#203C37',
+    'warning': '#FFD18D',
+    'warning_subtle': '#453424',
+    'gold': '#F3C77F',
+    'elixir': '#F4A8D1',
+    'dark_elixir': '#CBB7FA',
+    'info': '#92DCEB',
+    'neutral': '#4A607E',
+    'neutral_hov': '#344967',
+    'neutral_dark': '#2A3A51',
+    'neutral_dark_hov': '#374D6C',
+    'rail': '#121D30',
+    'rail_border': '#354761',
+    'rail_text': '#DDE8F9',
+    'rail_selected': '#253E66',
+    'rail_accent': '#93B6FF',
 }
 SPACING = {
     'xs': 4,
@@ -213,7 +216,7 @@ QPushButton {{
     min-height: 24px;
 }}
 QPushButton[role="primary"] {{
-    background-color: {t['primary']};
+    background-color: {t['primary_fill']};
     color: {t['on_primary']};
     font-weight: bold;
 }}
@@ -225,8 +228,8 @@ QPushButton[role="primary"]:disabled {{
     color: {t['text_faint']};
 }}
 QPushButton[role="danger"] {{
-    background-color: {t['danger']};
-    color: #fff;
+    background-color: {t['danger_fill']};
+    color: {t['on_primary']};
     font-weight: bold;
 }}
 QPushButton[role="danger"]:hover {{
@@ -246,6 +249,18 @@ QPushButton[role="neutral"]:hover {{
 QPushButton[role="neutral"]:disabled {{
     background-color: {t['surface_hi']};
     color: {t['text_faint']};
+}}
+QDialogButtonBox QPushButton, QMessageBox QPushButton {{
+    background-color: {t['neutral_dark']};
+    border: 1px solid {t['border_hi']};
+}}
+QDialogButtonBox QPushButton:hover, QMessageBox QPushButton:hover {{
+    background-color: {t['neutral_dark_hov']};
+}}
+QDialogButtonBox QPushButton:default, QMessageBox QPushButton:default {{
+    background-color: {t['primary_fill']};
+    color: {t['on_primary']};
+    border-color: {t['primary']};
 }}
 QPushButton[role="chip"] {{
     background-color: {t['neutral_dark']};
@@ -488,6 +503,9 @@ QTabBar::tab:hover:!selected {{
 
 def apply_theme(app):
     app.setStyle('Fusion')
+    style_hints = app.styleHints()
+    if hasattr(style_hints, 'setColorScheme'):
+        style_hints.setColorScheme(Qt.ColorScheme.Dark)
     _resolve_fonts()
     pal = QPalette()
     pal.setColor(QPalette.Window, QColor(TOKENS['bg']))
@@ -497,10 +515,18 @@ def apply_theme(app):
     pal.setColor(QPalette.WindowText, QColor(TOKENS['text']))
     pal.setColor(QPalette.Button, QColor(TOKENS['surface']))
     pal.setColor(QPalette.ButtonText, QColor(TOKENS['text']))
+    pal.setColor(QPalette.PlaceholderText, QColor(TOKENS['text_faint']))
+    pal.setColor(QPalette.Light, QColor(TOKENS['border_hi']))
+    pal.setColor(QPalette.Midlight, QColor(TOKENS['surface_hi']))
+    pal.setColor(QPalette.Mid, QColor(TOKENS['border']))
+    pal.setColor(QPalette.Dark, QColor(TOKENS['bg']))
+    pal.setColor(QPalette.Shadow, QColor(TOKENS['bg']))
     pal.setColor(QPalette.ToolTipBase, QColor(TOKENS['surface_hi']))
     pal.setColor(QPalette.ToolTipText, QColor(TOKENS['text']))
-    pal.setColor(QPalette.Highlight, QColor(TOKENS['primary_hov']))
+    pal.setColor(QPalette.Highlight, QColor(TOKENS['primary_fill']))
     pal.setColor(QPalette.HighlightedText, QColor(TOKENS['on_primary']))
+    for role in (QPalette.Text, QPalette.ButtonText, QPalette.WindowText):
+        pal.setColor(QPalette.Disabled, role, QColor(TOKENS['text_faint']))
     app.setPalette(pal)
     app.setStyleSheet(build_stylesheet())
 

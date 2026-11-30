@@ -113,12 +113,13 @@ class ToggleSwitch(QCheckBox):
         track_w, track_h = (38, 20)
         x0 = 0
         y0 = (self.height() - track_h) // 2
-        if self._under_development:
+        dimmed = self._under_development or not self.isEnabled()
+        if dimmed:
             on_color = QColor(TOKENS['border_hi'])
             off_color = QColor(TOKENS['border'])
             text_color = QColor(TOKENS['text_faint'])
         else:
-            on_color = QColor(TOKENS['danger'] if self._danger else TOKENS['primary'])
+            on_color = QColor(TOKENS['danger_fill'] if self._danger else TOKENS['primary_fill'])
             off_color = QColor(TOKENS['neutral'])
             text_color = QColor(TOKENS['danger'] if self._danger and self.isChecked() else TOKENS['text'])
         track_color = on_color if self.isChecked() and (not self._under_development) else off_color
@@ -128,7 +129,7 @@ class ToggleSwitch(QCheckBox):
         knob_d = 16
         knob_x = x0 + track_w - knob_d - 2 if self.isChecked() and (not self._under_development) else x0 + 2
         knob_y = y0 + (track_h - knob_d) // 2
-        painter.setBrush(QColor('#a0a0a8' if self._under_development else '#ffffff'))
+        painter.setBrush(QColor(TOKENS['text_faint'] if dimmed else TOKENS['on_primary']))
         painter.drawEllipse(knob_x, knob_y, knob_d, knob_d)
         if self.text():
             painter.setPen(text_color)
