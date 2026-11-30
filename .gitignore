@@ -1,0 +1,38 @@
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local and packaged test output
+.test-data/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Generated Windows builds and Tesseract input
+build/
+build_new/
+dist/
+dist_new/
+tesseract_bundle/
+
+# Local run captures, settings, and records
+dev/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+
+# Historical local material
+storefront/
+assets/license_api.json
+docs/army-valkyrie.png
+docs/basepilot-screenshot.png
+
+# OS metadata
+.DS_Store
+Thumbs.db
