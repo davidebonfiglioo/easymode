@@ -5,7 +5,12 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from app.config import ASPECT_16_9
-from app.core.bot import Bot, _RANKED_RESULT_TIMEOUT_SECONDS, _UPGRADE_IDLE_RECHECK_SECONDS
+from app.core.bot import (
+    Bot,
+    _RANKED_LAUNCH_TIMEOUT_SECONDS,
+    _RANKED_RESULT_TIMEOUT_SECONDS,
+    _UPGRADE_IDLE_RECHECK_SECONDS,
+)
 from app.core.upgrade_policy import MODE_MAXER
 from app.core.upgrader import UpgradeAdvisor
 from app.core.village_state import VillageState
@@ -43,6 +48,7 @@ class BattleModeTests(unittest.TestCase):
 
     def check_ranked_result(self, deployment_succeeded):
         self.strategy.execute.return_value = deployment_succeeded
+        self.bot._find_reload_button.return_value = ('connection', 20, 45)
 
         def find_template(frame, template, **kwargs):
             if self.clock >= 78 and template == 'returnhome.png':
@@ -66,6 +72,7 @@ class BattleModeTests(unittest.TestCase):
         self.bot._begin_raid.assert_called_once_with(ranked=True)
         self.bot._record_raid_result.assert_called_once_with(self.frame)
         self.bot.input.click.assert_called_once_with(80, 80, pause=0.1)
+        self.bot._find_reload_button.assert_not_called()
         return outcome
 
     def test_ranked_ignores_casual_early_exit_and_returns_after_result(self):
@@ -87,7 +94,7 @@ class BattleModeTests(unittest.TestCase):
             side_effect=lambda method, ranked: self.bot._deploy_home_raid(self.frame, method, ranked)
         )
         with patch('app.core.bot.time.time', side_effect=lambda: self.clock):
-            self.bot._run_loop(1, 0, ranked_fill=True)
+            self.assertIs(self.bot._run_loop(1, 0, ranked_fill=True), False)
 
         self.assertGreaterEqual(self.clock, _RANKED_RESULT_TIMEOUT_SECONDS)
         self.bot._find_match_and_attack.assert_called_once_with(1, True)
@@ -95,6 +102,77 @@ class BattleModeTests(unittest.TestCase):
         self.bot._maybe_idle.assert_not_called()
         self.bot.input.click.assert_called_once_with(10, 20, pause=0.2)
         self.bot._status_callback.assert_called_once()
+
+    def test_ranked_launch_clicks_only_one_confirmation_before_battlefield(self):
+        maybe_confirm = self.frame.copy()
+        active = self.frame.copy()
+        self.bot.window.screenshot.side_effect = [None, maybe_confirm, maybe_confirm, active]
+
+        def find_template(frame, template, **kwargs):
+            if frame is maybe_confirm and template == 'rankedattackconfirm.png':
+                return (90, 60)
+            if frame is active and template == 'endbattle.png':
+                return (10, 80)
+            if template in ('okay.png', 'reload.png', 'attack2.png'):
+                return (40, 65)
+            return (None, None)
+
+        self.bot.vision.find_template.side_effect = find_template
+        with patch('app.core.bot.time.time', side_effect=lambda: self.clock):
+            self.assertIs(self.bot._wait_for_ranked_battlefield(), active)
+
+        self.bot.input.click.assert_called_once_with(90, 60, pause=0.3, rand=False)
+        self.bot._find_reload_button.assert_not_called()
+
+    def test_unconfirmed_ranked_launch_waits_for_result_without_fallback_clicks(self):
+        self.bot._select_battle_mode_button = Mock(return_value=(75, 48))
+        self.bot._dismiss_okay_or_exit_on_frame = Mock(return_value=False)
+        self.bot._wait_for_image = Mock(return_value=(95, 70))
+
+        def find_template(frame, template, *, region=None):
+            if template == 'returnhome.png':
+                if self.clock > _RANKED_LAUNCH_TIMEOUT_SECONDS + 4:
+                    return (80, 80)
+                if region and region[0] == 0:
+                    return (10, 80)  # Return Home on the cloud screen.
+            if template == 'okay.png':
+                return (105, 53)
+            return (None, None)
+
+        self.bot.vision.find_template.side_effect = find_template
+        with patch('app.core.bot.time.time', side_effect=lambda: self.clock):
+            self.assertIsNone(self.bot._find_match_and_attack(6, ranked_fill=True))
+
+        self.strategy.execute.assert_not_called()
+        self.bot._find_reload_button.assert_not_called()
+        self.assertEqual(
+            [call.args for call in self.bot.input.click.call_args_list],
+            [(75, 48), (95, 70), (80, 80)],
+        )
+
+    def test_ranked_verifies_home_before_next_match(self):
+        self.bot._scroll_point = Mock(return_value=(80, 60))
+        self.bot._home_screen_recovery = Mock()
+        self.bot._maybe_clan_assist = Mock()
+        self.bot._maybe_upgrade_walls = Mock()
+        self.bot._maybe_auto_upgrade = Mock()
+        self.bot._detect_village_type = Mock(side_effect=(None, 'home'))
+        self.bot._update_home_account_name = Mock()
+        self.bot._find_match_and_attack = Mock(side_effect=(None, 'ranked_unconfirmed'))
+        with patch('app.core.bot.time.time', side_effect=lambda: self.clock):
+            self.assertIs(self.bot._run_loop(6, 0, ranked_fill=True), False)
+
+        self.assertEqual(self.bot._find_match_and_attack.call_count, 2)
+        self.assertEqual(self.bot._detect_village_type.call_count, 2)
+        self.bot._home_screen_recovery.assert_not_called()
+
+    def test_ranked_recovery_only_looks_for_home(self):
+        self.bot._ranked_session = True
+        self.bot._detect_village_type = Mock(return_value=None)
+        with patch('app.core.bot.time.time', side_effect=lambda: self.clock):
+            self.assertFalse(self.bot._home_screen_recovery())
+        self.bot._find_reload_button.assert_not_called()
+        self.bot.input.click.assert_not_called()
 
     def test_ranked_lobby_prerequisites_stop_the_session_without_a_battle_click(self):
         for already_open, status, message in (

@@ -16,7 +16,7 @@ MuMu capture and touch use the SDK supplied by the installed emulator. The app a
 
 - **Home Village farming** finds a match, deploys the chosen army, collects the result, and returns home for the next raid.
 - **End Casual raids at 50%** is under **Army Strategy**. When enabled, the app exits farming raids once it reads 50% or higher and returns to the village.
-- **Ranked battles** uses your tournament attacks. Join the tournament in Clash and wait for matchmaking to open. Then turn on Ranked in **Session** and confirm the prompt. Ranked lets the battle play out and waits for the game result. If a result cannot be confirmed, the session stops for you to check the game.
+- **Ranked battles** uses your tournament attacks. Join the tournament in Clash and wait for matchmaking to open. Then turn on Ranked in **Session** and confirm the prompt. Clash ends the battle naturally when your army is defeated or the battle finishes. easymode waits for the result, returns to Home Village, and starts the next attack if the session has time and attacks left. If the result cannot be confirmed, easymode pauses automation and leaves the game open.
 - **Builder Base** has a separate Baby Dragon strategy. **Activity** shows session messages, and **Session** shows loot totals and loot per hour.
 
 ## Upgrades and walls
@@ -77,8 +77,8 @@ if ($result.ExitCode -ne 0) { throw "easymode self-test failed" }
 3. Push a version tag from the commit you tested. The workflow builds the executable, runs tests, and attaches the executable and its SHA-256 checksum to the GitHub release.
 
 ```powershell
-git tag -a v2.1.3 -m "easymode 2.1.3"
-git push origin v2.1.3
+git tag -a v2.1.4 -m "easymode 2.1.4"
+git push origin v2.1.4
 ```
 
 ## License and attribution

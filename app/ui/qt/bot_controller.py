@@ -100,9 +100,12 @@ class BotController(QObject):
                     if self._restart_generation != generation or run_stop_event.is_set():
                         error_msg = None
                         break
+                    error_msg = str(exc)
+                    if ranked_fill:
+                        logger.exception('Ranked session failed. Check the game before starting again.')
+                        break
                     if time.monotonic() - attempt_started_mono >= _HEALTHY_RUN_RESET_SECONDS:
                         consecutive_failures = 0
-                    error_msg = str(exc)
                     consecutive_failures += 1
                     restarts += 1
                     logger.exception('Bot thread failed (auto-restart %s/%s after %ss)', consecutive_failures, _RESTART_MAX_CONSECUTIVE, _RESTART_BACKOFF_SECONDS)

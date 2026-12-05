@@ -88,6 +88,7 @@ _LOOT_READ_SAMPLES = 3
 _BATTLE_WAIT_MAX_SECONDS = 135
 _HOME_BATTLE_DURATION_SECONDS = 180
 _RANKED_RESULT_TIMEOUT_SECONDS = _HOME_BATTLE_DURATION_SECONDS + 20
+_RANKED_LAUNCH_TIMEOUT_SECONDS = 45
 _BATTLE_NO_LOOT_GAIN_SECONDS = 12.0
 _BATTLE_ARMY_DEAD_STALL_SECONDS = 6.0
 _WALL_POPUP_SETTLE_POLLS = 6
@@ -158,6 +159,7 @@ class Bot:
         if not self.window.find_window():
             raise RuntimeError('Clash of Clans target not found. Open the game and select its window or MuMuPlayer instance in Settings.')
         self._builder_base = builder_base
+        self._ranked_session = ranked_fill and not builder_base
         self._end_at_half = not builder_base and end_at_half
         self._reset_loot_session()
         self._emit_loot_update()
@@ -196,7 +198,8 @@ class Bot:
                     self._clan_last_donate = _CLAN_CLOCK_NEVER
                     self._clan_last_request = _CLAN_CLOCK_NEVER
                     self._check_stop()
-                    self._run_loop(method, duration, star_bonus, ranked_fill, upgrade_walls)
+                    if self._run_loop(method, duration, star_bonus, ranked_fill, upgrade_walls) is False:
+                        return
                     self._check_stop()
                     self._multi_run_builder_base_after_session()
                     self._check_stop()
@@ -219,6 +222,7 @@ class Bot:
                 self.window.close()
                 self.running = False
                 self._earthquake_method = EARTHQUAKE_METHOD_CURVE
+                self._ranked_session = False
                 logger.info('Bot stopped.')
 
     def stop(self):
@@ -1628,12 +1632,20 @@ deselect, which would eat the upcoming Attack click.'''
                 logger.warning(msg)
                 if cb:
                     cb(msg)
-                return None
-            if not ranked_fill and outcome != 'no_attack':
-                self._return_home()
+                return False
+            if ranked_fill:
+                if not self._wait_for_ranked_home():
+                    msg = 'Could not confirm Home Village after Ranked. Check the game before starting again.'
+                    logger.warning(msg)
+                    if cb:
+                        cb(msg)
+                    return False
+            else:
+                if outcome != 'no_attack':
+                    self._return_home()
+                    self._check_stop()
+                self._home_screen_recovery()
                 self._check_stop()
-            self._home_screen_recovery()
-            self._check_stop()
             if outcome == 'ranked_limit' or (deadline is not None and time.time() >= deadline):
                 return None
             if outcome == 'troop':
@@ -2060,11 +2072,10 @@ deselect, which would eat the upcoming Attack click.'''
                 return 'no_attack'
             self.input.click(a2x, a2y, pause=0.35)
             if ranked_fill:
-                rx, ry = self._wait_for_image('rankedattackconfirm.png', timeout=10)
-                if not rx:
-                    logger.warning('rankedattackconfirm.png not found after attack2.png')
-                else:
-                    self.input.click(rx, ry, pause=0.3)
+                frame = self._wait_for_ranked_battlefield()
+                if frame is None:
+                    return self._finish_ranked_battle()
+                return self._deploy_on_battlefield(frame, method_id, ranked_fill=True)
         self._cloud_attack_aborted = False
         live_x, _ = self._wait_for_any_image(('endbattle.png', 'surrender.png'), timeout=6, error=False)
         for _ in range(3):
@@ -2094,18 +2105,18 @@ deselect, which would eat the upcoming Attack click.'''
                 if ra2x:
                     logger.info('attack2.png still on screen — click was eaten (animation/popup?); re-clicking')
                     self.input.click(ra2x, ra2y, pause=0.5)
-                    rx, ry = self._wait_for_image('rankedattackconfirm.png', timeout=3 if ranked_fill else 1.5, error=False)
+                    rx, ry = self._wait_for_image('rankedattackconfirm.png', timeout=1.5, error=False)
                     if rx:
                         self.input.click(rx, ry, pause=0.3)
                 else:
-                    rfx, rfy = self._select_battle_mode_button(frame_bf, ranked=ranked_fill)
+                    rfx, rfy = self._select_battle_mode_button(frame_bf, ranked=False)
                     if rfx:
                         logger.info('%s still on screen during battlefield wait — re-clicking', battle_template)
                         self.input.click(rfx, rfy, pause=0.45)
                         ra2x, ra2y = self._wait_for_image('attack2.png', timeout=5, error=False)
                         if ra2x:
                             self.input.click(ra2x, ra2y, pause=0.5)
-                            rx, ry = self._wait_for_image('rankedattackconfirm.png', timeout=3 if ranked_fill else 1.5, error=False)
+                            rx, ry = self._wait_for_image('rankedattackconfirm.png', timeout=1.5, error=False)
                             if rx:
                                 self.input.click(rx, ry, pause=0.3)
             live_x, _ = self._wait_for_any_image(('endbattle.png', 'surrender.png'), timeout=10, error=False)
@@ -2123,16 +2134,44 @@ deselect, which would eat the upcoming Attack click.'''
                 (fx, fy),
                 (a2x, a2y),
             )
-            if ranked_fill:
-                return 'ranked_unconfirmed'
             self._dismiss_open_popup()
             return 'no_attack'
-        if not ranked_fill:
-            if self._skip_low_loot_bases() is False:
-                return 'no_attack'
+        if self._skip_low_loot_bases() is False:
+            return 'no_attack'
         frame = self.window.screenshot()
         if frame is None:
-            return 'ranked_unconfirmed' if ranked_fill else None
+            return None
+        return self._deploy_on_battlefield(frame, method_id, ranked_fill=False)
+
+    def _wait_for_ranked_battlefield(self):
+        """Once Attack was pressed, only the Ranked confirmation may be clicked."""
+        deadline = time.time() + _RANKED_LAUNCH_TIMEOUT_SECONDS
+        confirmed = False
+        poll = 0
+        while time.time() < deadline:
+            self._check_stop()
+            frame = self.window.screenshot()
+            if frame is not None and frame.size:
+                self._update_config_size(frame)
+                region = VisionService.bottom_half_region(frame)
+                if any(self.vision.find_template(frame, name, region=region)[0]
+                       for name in ('endbattle.png', 'surrender.png')):
+                    return frame
+                if not confirmed:
+                    x, y = self.vision.find_template(frame, 'rankedattackconfirm.png')
+                    if x:
+                        self.input.click(x, y, pause=0.3, rand=False)
+                        confirmed = True
+                        continue
+                if poll % 4 == 3 and self._battle_prep_visible(frame):
+                    return frame
+                poll += 1
+            if self.stop_event.wait(0.5):
+                self._check_stop()
+        logger.warning('Ranked battlefield could not be confirmed. Waiting for the game result.')
+        return None
+
+    def _deploy_on_battlefield(self, frame, method_id, *, ranked_fill):
         self._update_config_size(frame)
         h, w = frame.shape[:2]
         cy = h // 2
@@ -2147,8 +2186,10 @@ deselect, which would eat the upcoming Attack click.'''
             return
         frame = self.window.screenshot()
         if frame is None:
-            return 'ranked_unconfirmed' if ranked_fill else None
+            return self._finish_ranked_battle() if ranked_fill else None
         self._update_config_size(frame)
+        if ranked_fill and not self._battle_prep_visible(frame):
+            return self._finish_ranked_battle()
         return self._deploy_home_raid(frame, method_id, ranked_fill)
 
     def _deploy_home_raid(self, frame, method_id, ranked_fill):
@@ -2159,14 +2200,15 @@ deselect, which would eat the upcoming Attack click.'''
         if not ranked_fill and getattr(self, '_end_at_half', False):
             damage_limit = BattleDamageLimit(self.vision, self.window.screenshot)
         strategy.damage_limit = damage_limit
-        self._begin_raid(ranked=ranked_fill)
+        if ranked_fill:
+            self._begin_raid(ranked=True)
+            result = strategy.execute(frame, self.stop_event)
+            self._check_stop()
+            return self._finish_ranked_battle(deployment_succeeded=result)
+        self._begin_raid(ranked=False)
         try:
             result = strategy.execute(frame, self.stop_event)
             self._check_stop()
-            if ranked_fill:
-                if not self._return_home(timeout=_RANKED_RESULT_TIMEOUT_SECONDS, confirm_end=False):
-                    return 'ranked_unconfirmed'
-                return 'troop' if result is False else None
             if result is False:
                 bx, by = self._wait_for_any_image(('endbattle.png', 'surrender.png'), timeout=5, error=False)
                 if bx:
@@ -2178,6 +2220,23 @@ deselect, which would eat the upcoming Attack click.'''
             logger.info('Battle reached %d%% destruction. Ending raid and returning home.', reached.percentage)
             self._end_battle_now(reached.frame)
         return None
+
+    def _finish_ranked_battle(self, deployment_succeeded=None):
+        if not self._return_home(timeout=_RANKED_RESULT_TIMEOUT_SECONDS, confirm_end=False):
+            return 'ranked_unconfirmed'
+        return 'troop' if deployment_succeeded is False else None
+
+    def _wait_for_ranked_home(self, timeout=12):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            self._check_stop()
+            frame = self.window.screenshot()
+            if frame is not None and self._detect_village_type(frame) == 'home':
+                self._update_home_account_name(frame)
+                return True
+            if self.stop_event.wait(0.5):
+                self._check_stop()
+        return False
 
     def _find_next_base_button(self, frame):
         """Locate ``nextbase.png`` in the bottom-right quadrant (with full-frame fallback)."""
@@ -2642,13 +2701,13 @@ deselect, which would eat the upcoming Attack click.'''
             self._update_config_size(frame)
             if self._battle_rewards.handle(frame):
                 continue
-            rkind, rlx, rly = self._find_reload_button(frame)
-            if rlx:
-                logger.warning('Post-battle wait: reload dialog (%s) detected — clicking RELOAD', rkind)
-                self.input.click(rlx, rly, pause=1.0)
-                self._wait_for_village_after_reload()
-                return (None, None, None)
             if confirm_end:
+                rkind, rlx, rly = self._find_reload_button(frame)
+                if rlx:
+                    logger.warning('Post-battle wait: reload dialog (%s) detected — clicking RELOAD', rkind)
+                    self.input.click(rlx, rly, pause=1.0)
+                    self._wait_for_village_after_reload()
+                    return (None, None, None)
                 ox, oy = self.vision.find_template(frame, 'okay.png')
                 if ox:
                     self.input.click(ox, oy, pause=0.2, rand=False)
@@ -2658,16 +2717,21 @@ deselect, which would eat the upcoming Attack click.'''
                         return (None, None, None)
                     continue
             bot_roi = VisionService.bottom_half_region(frame)
+            result_roi = bot_roi
+            if not confirm_end:
+                # The cloud screen also has a Return Home button, at bottom-left.
+                h, w = frame.shape[:2]
+                result_roi = (int(w * 0.30), int(h * 0.70), int(w * 0.40), h - int(h * 0.70))
             rx, ry = (None, None)
             returnhome_tpls = ('returnhome.png', 'returnhome2.png') if self.config.aspect_key == ASPECT_16_10 else ('returnhome.png',)
             for tpl in returnhome_tpls:
-                rx, ry = self.vision.find_template(frame, tpl, region=bot_roi)
+                rx, ry = self.vision.find_template(frame, tpl, region=result_roi)
                 if rx:
                     break
             if rx:
                 self._record_raid_result(frame)
                 return ('return', rx, ry)
-            cx, cy = self.vision.find_template(frame, 'chestclaim.png')
+            cx, cy = self.vision.find_template(frame, 'chestclaim.png', region=None if confirm_end else result_roi)
             if cx:
                 self._record_raid_result(frame)
                 return ('chest', cx, cy)
@@ -2679,7 +2743,7 @@ deselect, which would eat the upcoming Attack click.'''
                 return (None, None, None)
             if poll_idx >= 3 and poll_idx % 3 == 0:
                 for tpl in returnhome_tpls:
-                    rx, ry = self._match_ui_control(frame, tpl, region=bot_roi)
+                    rx, ry = self._match_ui_control(frame, tpl, region=result_roi)
                     if rx:
                         break
                 if rx:
@@ -2827,6 +2891,8 @@ deselect, which would eat the upcoming Attack click.'''
         return confidence < _STAR_BONUS_THRESHOLD
     def _home_screen_recovery(self):
         """Ensures we are back at home screen. Escapes popups, stray screens, live battles, and end screens."""
+        if getattr(self, '_ranked_session', False):
+            return self._wait_for_ranked_home()
         for step in range(8):
             self._check_stop()
             frame = self.window.screenshot()
@@ -3133,6 +3199,10 @@ deselect, which would eat the upcoming Attack click.'''
             if village is None:
                 raise RuntimeError('Open Home Village or Builder Base in the selected MuMu instance and close any pop-ups before starting.')
             self._check_stop()
+        elif getattr(self, '_ranked_session', False):
+            village = self._detect_village_type()
+            if village is None:
+                raise RuntimeError('Open Home Village or Builder Base before starting Ranked.')
         else:
             self.input.click(pause=0.15, *self.config.get_point('empty'))
             if self.stop_event.wait(0.2):
