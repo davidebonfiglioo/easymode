@@ -1,6 +1,22 @@
 # easymode
 
-easymode is an independent revamp of BasePilot by Efe Bolukbasi. It automates Clash of Clans raids and Home Village upgrades on Windows with MuMuPlayer support, a redesigned desktop interface, and updated battle and upgrade controls. It uses screenshots, image matching, and OCR to navigate the game. [Upstream BasePilot](https://github.com/efebolukbasi/BasePilot)
+easymode is a Windows desktop app that automates Clash of Clans raids and Home Village upgrades in MuMuPlayer. It reads the game screen with OpenCV template matching and Tesseract OCR. easymode is an independent revamp of [BasePilot by Efe Bolukbasi](https://github.com/efebolukbasi/BasePilot).
+
+[**Download for Windows**](https://github.com/davidebonfiglioo/easymode/releases/latest) · [MuMuPlayer setup](#set-up-mumuplayer) · [Run from source](#run-from-source)
+
+Download `easymode.exe` from the release assets. The release includes a SHA-256 checksum and bundles English OCR. For MuMuPlayer, set the game to English and use a landscape display at **1600 × 900 and 240 DPI**.
+
+> Supercell prohibits gameplay automation and may suspend accounts for using it. [Supercell Terms of Service](https://supercell.com/en/terms-of-service/)
+
+![EasyMode Session screen with army settings, session duration, automation controls, and raid overview](docs/media/easymode-session.png)
+
+*The v2.1.4 desktop interface with no game session connected.*
+
+## Offline recognition demo
+
+This 20-second replay uses synthetic frames to show OpenCV finding a visible control, rejecting an obscured control, and Tesseract reading the screen heading. In a Ranked session, easymode stops if it cannot confirm the result and leaves the game open for review.
+
+![Offline recognition demo with a clear template match, a rejected obscured control, and OCR output](docs/media/easymode-offline-demo.gif)
 
 ## Set up MuMuPlayer
 
@@ -85,4 +101,4 @@ git push origin v2.1.4
 
 The source is distributed under the MIT license. The LICENSE file retains Efe Bolukbasi’s original copyright and permission notice. The project includes compatibility work from ReBasePilot. The packaged Tesseract executable is licensed under Apache 2.0. [BasePilot v1.2.0](https://github.com/efebolukbasi/BasePilot/releases/tag/free-v1.2.0) · [ReBasePilot](https://github.com/chicknsoup/ReBasePilot/commit/bc14ab5) · [MIT license](LICENSE)
 
-Clash of Clans is a trademark of Supercell Oy. The recognition templates include cropped portions of the game UI. Supercell prohibits gameplay automation and can suspend accounts for using it. [Supercell Terms of Service](https://supercell.com/en/terms-of-service/)
+Clash of Clans is a trademark of Supercell Oy. The recognition templates include cropped portions of the game UI.
